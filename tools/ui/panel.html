@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<!-- Source of the editor's background images. build.py screenshots this page twice (everything
+     dark, everything lit) and exports the position of every [data-id] element to layout.rs.
+     Knob pointers, value rings, meter fills and the IR text are drawn live and are not in here. -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #161514; }
+  .m {
+    --bone: #e8e2d6; --ink: #1b1a18; --accent: #ff6a2b; --mut: #8d867a; --track: #bdb5a6;
+    width: 1010px; padding: 60px 26px 0; position: relative; overflow: hidden; box-sizing: border-box;
+    background: radial-gradient(ellipse at 50% 0%, #3d3a37, #161514 70%);
+    font-family: "Helvetica Neue", Arial, sans-serif; color: var(--ink);
+  }
+  .m * { box-sizing: border-box; }
+
+  .hd { width: 710px; margin: 0 auto; position: relative; z-index: 2; }
+  /* The legs come down onto the top face and end in mounting plates. z-index, because the roof's
+     clip-path would otherwise paint over them and the handle would seem to stand behind the amp. */
+  .handle { position: absolute; z-index: 1; top: -29px; left: 50%; width: 270px; height: 37px; margin-left: -135px; border: 7px solid #d6d2ca; border-bottom: 0; border-radius: 15px 15px 0 0; box-shadow: 0 -1px 0 #f4f1eb, inset 0 1px 0 #8f8a81, inset 1px 0 0 #b4afa6, inset -1px 0 0 #b4afa6; }
+  /* a flat flange under each leg, a little wider than the bar, sitting on the top face */
+  .handle::before, .handle::after { content: ""; position: absolute; bottom: -2px; width: 15px; height: 3px; border-radius: 1px; background: linear-gradient(#dcd8d0, #aaa49a); box-shadow: 0 1px 1px rgba(0,0,0,.35), 0 3px 4px rgba(0,0,0,.12); }
+  .handle::before { left: -11px; }
+  .handle::after { right: -11px; }
+  .roof { height: 15px; margin: 0 5px; background: linear-gradient(#f6f2e9, #dad3c5); clip-path: polygon(1.2% 0, 98.8% 0, 100% 100%, 0 100%); }
+  .box { background: linear-gradient(#ece6da, #e0d9cb); border-radius: 3px 3px 6px 6px; padding: 14px 16px 16px; box-shadow: 0 18px 26px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.75), inset 0 0 0 1px rgba(0,0,0,.14); }
+  .top { display: flex; gap: 14px; height: 82px; }
+  /* centred between the head's left edge and the first vent slot, which is not the middle of this box */
+  .logo { width: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding-left: 16px; font-size: 29px; font-weight: 800; letter-spacing: 1.5px; line-height: 1; text-transform: uppercase; white-space: nowrap; }
+  /* letter-spacing adds a gap after the last letter too; the margin takes it back so both lines centre */
+  .logo span { margin-right: -1.5px; }
+  .logo small { font-size: 7.5px; font-weight: 600; letter-spacing: 2.2px; margin-right: -2.2px; color: var(--mut); }
+  .vent { flex: 1; position: relative; overflow: hidden; background: #0d0c0b; }
+  .lit .vent { background: radial-gradient(ellipse 120px 80px at 26% 100%, rgba(255,140,50,.7), transparent 70%), radial-gradient(ellipse 190px 110px at 68% 100%, rgba(255,110,35,.8), transparent 70%), #0d0c0b; }
+  .tube { position: absolute; bottom: 4px; width: 20px; height: 42px; border-radius: 10px 10px 2px 2px; border: 1px solid rgba(255,255,255,.4); background: linear-gradient(90deg, rgba(255,255,255,.3), rgba(255,255,255,.04) 32%, rgba(255,255,255,.14) 88%), rgba(60,40,28,.55); }
+  .tube::before { content: ""; position: absolute; inset: 26% 24% 10%; border-radius: 2px; background: linear-gradient(90deg, #a39c92, #5d5850 50%, #8d877d); }
+  .tube::after { content: ""; position: absolute; left: 50%; bottom: 22%; width: 3px; height: 38%; margin-left: -1.5px; border-radius: 2px; background: #7a3a18; }
+  .lit .tube::after { background: #ffd9a0; box-shadow: 0 0 10px 5px rgba(255,120,30,.95); }
+  .tube.pw { width: 32px; height: 68px; border-radius: 16px 16px 3px 3px; }
+  .lit .tube.pw::after { box-shadow: 0 0 14px 8px rgba(255,120,30,1), 0 0 34px 16px rgba(255,110,30,.5); }
+  /* the slots are cut by the script at the bottom, so that only whole ones appear */
+  .slats { position: absolute; inset: -1px; z-index: 1; background: linear-gradient(#ebe5d9, #e7e1d4); }
+
+  .bar { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 0 8px; font-size: 8.5px; letter-spacing: 1.6px; font-weight: 600; }
+  .grow { flex: 1; }
+  .chb { min-width: 34px; text-align: center; font-size: 10px; padding: 6px 11px; border-radius: 3px; background: #1b1a18; color: #8d867a; box-shadow: inset 0 -2px 0 #000; }
+  .lit .chb { color: #fff; box-shadow: inset 0 -2px 0 var(--accent), 0 0 6px rgba(255,106,43,.5); }
+  .mt { width: 150px; height: 6px; border-radius: 1px; background: var(--track); }
+  /* room for the 0 at the end of each meter before the next thing starts */
+  .bar .out { margin-left: 14px; }
+  .bar .pw-btn { margin-left: 10px; }
+  .pw-btn { width: 15px; height: 15px; border-radius: 50%; background: #1b1a18; box-shadow: 0 0 0 2px #6d665b; }
+  .lit .pw-btn { box-shadow: 0 0 0 2px var(--accent), 0 0 10px 1px rgba(255,106,43,.8); }
+
+  .knobs { display: flex; justify-content: space-between; align-items: flex-end; padding: 16px 8px 0; }
+  .grp { display: flex; gap: 6px; position: relative; padding-top: 12px; }
+  .grp > b { position: absolute; top: 0; left: 3px; font-size: 7.5px; letter-spacing: 2.2px; color: var(--mut); font-weight: 600; }
+  .k { width: 58px; text-align: center; position: relative; }
+  .k .kb { height: 76px; display: flex; align-items: center; justify-content: center; }
+  .k span { display: block; font-size: 8.5px; letter-spacing: 1.4px; font-weight: 600; }
+  .dial { width: 56px; height: 56px; border-radius: 50%; position: relative; }
+  .dial::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 225deg, var(--track) 0 270deg, transparent 0);
+    -webkit-mask-image: radial-gradient(circle closest-side, transparent 0 89%, #000 91%); mask-image: radial-gradient(circle closest-side, transparent 0 89%, #000 91%); }
+  .cap { position: absolute; inset: 7px; border-radius: 50%; background: linear-gradient(#383532, #131211); box-shadow: 0 5px 8px rgba(0,0,0,.45), inset 0 1px 0 #635f5a, inset 0 0 0 1px #000; }
+  .cap::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: conic-gradient(#2a2826, #45423e, #2a2826, #45423e, #2a2826, #45423e, #2a2826); }
+  .k.big { width: 74px; } .k.big .dial { width: 70px; height: 70px; }
+  .k.sm .dial { width: 42px; height: 42px; } .k.sm .cap { inset: 6px; } .k.sm .cap::before { inset: 4px; } .k.sm .kb { height: 46px; }
+
+  .feet { width: 710px; margin: 0 auto; display: flex; justify-content: space-between; padding: 0 60px; position: relative; z-index: 2; }
+  .feet i { width: 44px; height: 7px; background: #080808; border-radius: 0 0 3px 3px; }
+
+  .cab { border-radius: 10px 10px 0 0; padding: 16px 16px 0; background: linear-gradient(#232221, #131212 12%); box-shadow: inset 0 1px 0 #4a4744, inset 0 0 0 1px #000;
+    -webkit-mask-image: linear-gradient(#000 55%, transparent 99%); mask-image: linear-gradient(#000 55%, transparent 99%); }
+  .strip { display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 3px; background: linear-gradient(#ece6da, #e0d9cb); box-shadow: inset 0 1px 0 rgba(255,255,255,.75); font-size: 8.5px; letter-spacing: 1.6px; font-weight: 600; }
+  .file { flex: 1; height: 29px; border-radius: 3px; background: #151413; }
+  .btn { padding: 8px 10px; border-radius: 3px; color: #d8d2c6; background: #1b1a18; box-shadow: inset 0 -2px 0 #000; }
+  /* drawn triangles: the font's angle quotes were too thin to see */
+  .btn.arrow { position: relative; width: 26px; height: 26px; padding: 0; }
+  /* Centred by weight, not by outline: a triangle's bulk sits at its base, so each one is moved
+     1px towards its point. 1px up because the button's bottom edge is a shadow. */
+  .btn.arrow::before { content: ""; position: absolute; top: 50%; left: 50%; border-style: solid; border-color: transparent #f6f2e9; }
+  .btn.prev::before { border-width: 4px 6px 4px 0; transform: translate(calc(-50% - 1px), calc(-50% - 1px)); }
+  .btn.next::before { border-width: 4px 0 4px 6px; transform: translate(calc(-50% + 1px), calc(-50% - 1px)); }
+  /* whole-pixel widths for everything with text in it, or the buttons land between pixels and blur unevenly */
+  .strip > span:first-child { width: 40px; }
+  .strip .btn:not(.arrow) { text-align: center; }
+  .strip [data-id=ir_load] { width: 52px; }
+  .strip [data-id=cab_on] { width: 64px; }
+  .lit .btn.toggle { color: #fff; box-shadow: inset 0 -2px 0 var(--accent), 0 0 6px rgba(255,106,43,.5); }
+  .grl { height: 170px; margin-top: 12px; border-radius: 4px 4px 0 0; position: relative; overflow: hidden; background: #070707; box-shadow: inset 0 0 0 1px #000; }
+  .spk { position: absolute; top: 34px; width: 400px; height: 400px; border-radius: 50%;
+    background: radial-gradient(circle, #3b3835 0 13%, #0b0a0a 13.5% 15%, #5a5650 15.5% 22%, #45423e 22% 60%, #5a5650 60.5% 62%, #161514 62.5% 69%, #6b6660 69.5% 72%, #0a0a0a 72.5%); }
+  .cloth { position: absolute; inset: 0; box-shadow: inset 0 10px 18px rgba(0,0,0,.7);
+    background: repeating-linear-gradient(90deg, rgba(0,0,0,.55) 0 1.5px, transparent 1.5px 4px), repeating-linear-gradient(0deg, rgba(0,0,0,.55) 0 1.5px, transparent 1.5px 4px), rgba(34,33,32,.55); }
+  .tag { position: absolute; left: 18px; top: 16px; z-index: 2; font-size: 12px; font-weight: 800; letter-spacing: 1px; color: var(--bone); text-transform: uppercase; }
+</style>
+</head>
+<body>
+<div class="m" id="root">
+  <div class="hd">
+    <div class="handle"></div>
+    <div class="roof"></div>
+    <div class="box">
+      <div class="top">
+        <div class="logo"><span>innate</span><small>12ax7 tube model</small></div>
+        <div class="vent" data-id="vent">
+          <!-- what the model has: five triode stages in four preamp tubes, and one push-pull output pair -->
+          <div class="tube" style="left:13%"></div><div class="tube" style="left:20%"></div><div class="tube" style="left:27%"></div><div class="tube" style="left:34%"></div>
+          <div class="tube pw" style="left:58%"></div><div class="tube pw" style="left:70%"></div>
+          <div class="slats"></div>
+        </div>
+      </div>
+      <div class="bar">
+        <span>CHANNEL</span><span class="chb" data-id="ch2">II</span><span class="chb" data-id="ch4">IV</span>
+        <div class="grow"></div>
+        <span>IN</span><div class="mt" data-id="meter_in"></div>
+        <span class="out">OUT</span><div class="mt" data-id="meter_out"></div>
+        <div class="pw-btn" data-id="power"></div>
+      </div>
+      <div class="knobs">
+        <div class="grp"><b>INPUT</b>
+          <div class="k"><div class="kb"><div class="dial" data-id="input"><div class="cap"></div></div></div><span>LEVEL</span></div>
+          <div class="k"><div class="kb"><div class="dial" data-id="gate"><div class="cap"></div></div></div><span>GATE</span></div>
+        </div>
+        <div class="grp"><b>PREAMP</b>
+          <div class="k big"><div class="kb"><div class="dial" data-id="gain"><div class="cap"></div></div></div><span>GAIN</span></div>
+          <div class="k"><div class="kb"><div class="dial" data-id="bass"><div class="cap"></div></div></div><span>BASS</span></div>
+          <div class="k"><div class="kb"><div class="dial" data-id="mid"><div class="cap"></div></div></div><span>MID</span></div>
+          <div class="k"><div class="kb"><div class="dial" data-id="treble"><div class="cap"></div></div></div><span>TREBLE</span></div>
+          <div class="k"><div class="kb"><div class="dial" data-id="volume"><div class="cap"></div></div></div><span>VOLUME</span></div>
+        </div>
+        <div class="grp"><b>POWER AMP</b>
+          <div class="k"><div class="kb"><div class="dial" data-id="master"><div class="cap"></div></div></div><span>MASTER</span></div>
+          <div class="k"><div class="kb"><div class="dial" data-id="presence"><div class="cap"></div></div></div><span>PRESENCE</span></div>
+          <div class="k"><div class="kb"><div class="dial" data-id="deep"><div class="cap"></div></div></div><span>DEEP</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="feet"><i></i><i></i></div>
+  <div class="cab">
+    <div class="strip">
+      <span>CAB IR</span>
+      <span class="btn arrow prev" data-id="ir_prev"></span><div class="file" data-id="ir_file"></div><span class="btn arrow next" data-id="ir_next"></span>
+      <span class="btn" data-id="ir_load">LOAD</span><span class="btn toggle" data-id="cab_on">CAB ON</span>
+      <div class="k sm"><div class="kb"><div class="dial" data-id="output"><div class="cap"></div></div></div><span>OUTPUT</span></div>
+    </div>
+    <div class="grl">
+      <div class="spk" style="left:4%"></div><div class="spk" style="right:4%"></div>
+      <div class="cloth"></div>
+      <div class="tag">innate</div>
+    </div>
+  </div>
+</div>
+<pre id="layout" style="display:none"></pre>
+<script>
+  if (location.search.includes('lit')) document.getElementById('root').classList.add('lit');
+  {
+    // two rows of slanted slots; a slot that would poke past the margin is left out
+    const slats = document.querySelector('.slats');
+    const w = slats.offsetWidth, h = slats.offsetHeight;
+    const margin = 12, slot = 6.5, pitch = 18.5, lean = Math.tan(25 * Math.PI / 180);
+    let d = `M0 0H${w}V${h}H0Z`;
+    for (const [top, bottom] of [[0.1 * h, 0.44 * h], [0.56 * h, 0.9 * h]]) {
+      const shift = (bottom - top) * lean;
+      const count = Math.floor((w - 2 * margin - shift - slot) / pitch) + 1;
+      const start = (w - ((count - 1) * pitch + slot + shift)) / 2;
+      for (let n = 0; n < count; n++) {
+        const x = start + n * pitch;
+        d += `M${x + shift} ${top}H${x + shift + slot}L${x + slot} ${bottom}H${x}Z`;
+      }
+    }
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><path fill-rule="evenodd" d="${d}"/></svg>`;
+    const url = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+    slats.style.webkitMaskImage = url;
+    slats.style.maskImage = url;
+  }
+  const root = document.getElementById('root').getBoundingClientRect();
+  const out = { root: [0, 0, root.width, root.height] };
+  document.querySelectorAll('[data-id]').forEach(el => {
+    const r = el.getBoundingClientRect();
+    out[el.dataset.id] = [r.left - root.left, r.top - root.top, r.width, r.height];
+  });
+  document.getElementById('layout').textContent = JSON.stringify(out);
+</script>
+</body>
+</html>

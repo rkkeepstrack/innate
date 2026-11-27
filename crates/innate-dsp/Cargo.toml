@@ -1,0 +1,13 @@
+[package]
+name = "innate-dsp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+halfband = "0.3.0"
+fft-convolver = "0.4.0"
+hound = "3.5.1"
+
+[dev-dependencies]
+assert_no_alloc = "1.1.2"

@@ -1,0 +1,76 @@
+# Builds the plugin for Linux, Windows and macOS. Runs for every version tag (and then attaches
+# the builds to that tag's release), or by hand from the Actions tab.
+name: build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  bundle:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, name: linux-x86_64 }
+          - { os: windows-latest, name: windows-x86_64 }
+          - { os: macos-latest, name: macos-arm64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libgl-dev libjack-jackd2-dev libx11-dev libx11-xcb-dev \
+            libxcb1-dev libxcb-dri2-0-dev libxcb-icccm4-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libxcursor-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      # the editor tests draw on a GPU, which these machines don't promise; they run locally
+      - run: cargo test -p innate-dsp
+      - run: cargo test -p innate --lib
+
+      - run: cargo xtask bundle innate --release
+
+      - name: Zip
+        shell: bash
+        run: |
+          cd target/bundled
+          for format in clap vst3; do
+            out="../../innate-${{ matrix.name }}.$format.zip"
+            case "${{ runner.os }}" in
+              macOS) ditto -c -k --keepParent "innate.$format" "$out" ;;
+              Linux) zip -qr "$out" "innate.$format" ;;
+              Windows) 7z a -tzip "$out" "innate.$format" > /dev/null ;;
+            esac
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: innate-${{ matrix.name }}
+          path: innate-${{ matrix.name }}.*.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: bundle
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes ""
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber innate-*.zip

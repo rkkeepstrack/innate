@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = ["crates/innate-dsp", "crates/innate-plugin", "crates/innate-render", "xtask"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+
+[profile.release]
+lto = "thin"
+strip = "symbols"
+
+[profile.dev]
+opt-level = 1

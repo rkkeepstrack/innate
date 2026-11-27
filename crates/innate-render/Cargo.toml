@@ -1,0 +1,10 @@
+[package]
+name = "innate-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+innate-dsp = { path = "../innate-dsp" }
+hound = "3.5.1"
+rustfft = "6"

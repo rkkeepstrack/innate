@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Innate</title>
+<meta name="description" content="A free, open-source guitar amp plugin for heavy music. CLAP and VST3 for Linux, Windows and macOS, written in Rust.">
+<meta name="theme-color" content="#161514">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section class="hero">
+    <h1>INNATE</h1>
+    <p class="tagline">An open-source guitar amp plugin for heavy music.<br>CLAP and VST3, for Linux, Windows and macOS.</p>
+    <p class="actions">
+      <a class="button primary" href="https://github.com/rkkeepstrack/innate/releases/latest">Download</a>
+      <a class="button" href="https://github.com/rkkeepstrack/innate">Source on GitHub</a>
+    </p>
+    <!-- Shown at exactly the plugin window's size, 1x and 2x: any other width makes the browser
+         resample the vent slots and the speaker cloth into a blur. -->
+    <picture class="amp">
+      <img id="amp" src="img/innate.webp" srcset="img/innate.webp 1x, img/innate@2x.webp 2x" width="1010" height="616"
+           alt="The Innate plugin window: a bone-coloured amp head with ten knobs, two channel buttons and input and output meters, on a black cabinet with an IR loader.">
+    </picture>
+    <p class="switch" role="group" aria-label="Screenshot">
+      <button type="button" class="on" data-shot="innate">Running</button>
+      <button type="button" data-shot="innate-bypassed">Bypassed in the host</button>
+    </p>
+  </section>
+
+</main>
+
+<section class="band">
+  <div class="wrap">
+    <h2>What</h2>
+    <div class="content">
+      <p class="statement">Innate is a vibe-coded amplifier based on digital tube modeling and custom tuned to my personal liking in several iterations.</p>
+      <ul class="points">
+        <li><strong>Low and high gain channels.</strong> II sits between clean and rhythm for either backing guitars or low-gain rhythm. IV provides heavy chugs and the right amount of gain for technical riffing.</li>
+        <li><strong>One shared set of amp controls</strong> for both channels.</li>
+        <li><strong>IR loader</strong> with a custom tuned IR by myself.</li>
+        <li><strong>In and out metering</strong> with a bent logarithmic visual to focus on &minus;12 dB to &minus;6 dB. Clicking on it resets the peak visualizer.</li>
+        <li><strong>Built-in noise gate.</strong></li>
+        <li><strong>It's performant.</strong> Tested against several other guitar plugins.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Tech stack</h2>
+    <div class="content">
+      <p class="lede">Written in Rust, on top of these projects:</p>
+      <dl class="crates">
+        <div><dt><a href="https://crates.io/crates/nice-plug">nice-plug</a></dt><dd>Plugin framework: CLAP and VST3 export, parameters, state.</dd></div>
+        <div><dt><a href="https://crates.io/crates/nice-plug-egui">nice-plug-egui</a> <a href="https://crates.io/crates/egui">egui</a> <a href="https://crates.io/crates/baseview">baseview</a></dt><dd>The plugin window and everything drawn in it.</dd></div>
+        <div><dt><a href="https://crates.io/crates/halfband">halfband</a></dt><dd>Oversampling filters.</dd></div>
+        <div><dt><a href="https://crates.io/crates/fft-convolver">fft-convolver</a></dt><dd>Cabinet convolution.</dd></div>
+        <div><dt><a href="https://crates.io/crates/hound">hound</a></dt><dd>Reading WAV files.</dd></div>
+        <div><dt><a href="https://crates.io/crates/rfd">rfd</a></dt><dd>Native file dialog.</dd></div>
+        <div><dt><a href="https://crates.io/crates/rtrb">rtrb</a> <a href="https://crates.io/crates/atomic_float">atomic_float</a></dt><dd>Data between the audio thread and the rest, without blocking it.</dd></div>
+        <div><dt><a href="https://github.com/free-audio/clap-validator">clap-validator</a> <a href="https://github.com/Tracktion/pluginval">pluginval</a> <a href="https://crates.io/crates/egui_kittest">egui_kittest</a> <a href="https://crates.io/crates/assert_no_alloc">assert_no_alloc</a></dt><dd>Testing: plugin validation, the window drawn offscreen, no allocation on the audio thread.</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>How it was made</h2>
+    <div class="content">
+      <dl class="spec">
+        <div><dt>Preamp</dt><dd>Five 12AX7 triode stages from Koren's triode model (<em>Improved vacuum tube models for SPICE simulations</em>, 1996), each in its own circuit: plate and cathode resistors, bypass and coupling capacitors, grid conduction.</dd></div>
+        <div><dt>Tone stack</dt><dd>The closed-form passive network of Yeh and Smith (<em>Discretization of the '59 Fender Bassman Tone Stack</em>, DAFx&#8209;06) with this amp's part values.</dd></div>
+        <div><dt>Power amp</dt><dd>Not a tube model: one push-pull clipping curve with presence and deep filters.</dd></div>
+        <div><dt>Oversampling</dt><dd>8&times; for the three stages that clip, 2&times; for the input stage, 4&times; from the tone stack on. Worst alias under a high-gain note: 48 dB down.</dd></div>
+        <div><dt>Channel IV</dt><dd>Started from a published transcription of a high-gain head's lead channel, then fitted by measurement against recordings of a commercial amp sim on the same guitar take: frequency balance from 3.1 dB off to 0.7 dB. Changed to taste after that.</dd></div>
+        <div><dt>Channel II</dt><dd>No schematic behind it. Clean up to about 2 on the gain knob, crunch at 10, set by measurement and by ear.</dd></div>
+        <div><dt>Cab</dt><dd>Partitioned FFT convolution of up to 200 ms. IRs are level-matched on load, so switching the cab does not change the volume.</dd></div>
+        <div><dt>Performance</dt><dd>From 9.2% to 1.2% of one Apple M3 Pro core per instance, mostly by reordering the maths so the processor can overlap samples.</dd></div>
+        <div><dt>Tests</dt><dd>About seventy automated tests, plus clap-validator and pluginval.</dd></div>
+      </dl>
+      <p class="fine">Part values, measurements and the full list of changes are in the <a href="https://github.com/rkkeepstrack/innate/blob/main/docs/technical-notes.md">technical notes</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Install</h2>
+    <div class="content">
+      <p class="lede">Get the CLAP or the VST3 for your system from the <a href="https://github.com/rkkeepstrack/innate/releases/latest">latest release</a>, unzip, copy it to the plugin folder and rescan in your host.</p>
+      <dl class="systems">
+        <div><dt>Linux <span>x86-64</span></dt><dd><code>~/.clap/</code><code>~/.vst3/</code></dd></div>
+        <div><dt>Windows <span>x86-64</span></dt><dd><code>C:\Program Files\Common Files\CLAP\</code><code>C:\Program Files\Common Files\VST3\</code></dd></div>
+        <div><dt>macOS <span>Apple Silicon</span></dt><dd><code>~/Library/Audio/Plug-Ins/CLAP/</code><code>~/Library/Audio/Plug-Ins/VST3/</code></dd></div>
+      </dl>
+      <p class="fine">The macOS build has no Apple developer signature. After a browser download, clear the quarantine flag once: <code>xattr -dr com.apple.quarantine &lt;path to the plugin&gt;</code></p>
+    </div>
+  </div>
+</section>
+
+<section class="band bone">
+  <div class="wrap">
+    <h2>Why</h2>
+    <blockquote class="content">
+      <p>There is no good native Linux amp out there that I wanted to use, which is pretty sad, given that the Linux music community is more alive than ever.</p>
+      <p>The amp was modeled by AI using common DSP methods, like Koren's 1996 tube model, and then tested and fine-tuned for my personal taste: 7&#8209;string, down&#8209;tuned, heavy guitar music.</p>
+      <p>This leads to some design choices that commercial amp companies probably wouldn't make, such as shared knobs between channels or a warped in/out metering. My take on this: nobody uses an automation on a channel switch in a DAW anyway, so why bother to have additional knobs for that which clutter the UI?</p>
+      <p>My hope with this is that some people will get inspired to create free open source audio software of their own, and to get more guitar players to use Linux.</p>
+    </blockquote>
+  </div>
+</section>
+
+<footer>
+  <p>The page, the plugin and the design were made by AI. The content and the results were curated by me.</p>
+  <p>MIT licensed. Feel free to fork the code and do with it whatever you want.</p>
+  <p><a href="https://github.com/rkkeepstrack/innate">github.com/rkkeepstrack/innate</a> · Raphael Kalinowski</p>
+</footer>
+
+<script>
+  // the two screenshots are the same size, so swapping the source moves nothing
+  const amp = document.getElementById('amp');
+  for (const button of document.querySelectorAll('.switch button')) {
+    button.addEventListener('click', () => {
+      const shot = button.dataset.shot;
+      amp.src = `img/${shot}.webp`;
+      amp.srcset = `img/${shot}.webp 1x, img/${shot}@2x.webp 2x`;
+      for (const other of document.querySelectorAll('.switch button')) other.classList.toggle('on', other === button);
+    });
+  }
+</script>
+</body>
+</html>
